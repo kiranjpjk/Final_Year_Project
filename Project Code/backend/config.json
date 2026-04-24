@@ -1,0 +1,33 @@
+{
+    "entropy_threshold": 7.5,
+    "cv_threshold": 0.5,
+    "burst_threshold": 10.0,
+    "flow_duration_threshold": 20.0,
+    "risk_threshold": 0.7,
+    "baseline_poison_threshold": 0.8,
+    "evidence_window": 10,
+    "alert_cooldown": 5,
+    "whitelist_hosts": [],
+    "pattern_thresholds": {
+        "beacon": {
+            "periodicity_min": 0.75,
+            "cv_max": 0.15
+        },
+        "burst": {
+            "rate_min": 15.0
+        },
+        "exfiltration": {
+            "capacity_min": 500.0
+        }
+    },
+    "normalization_bounds": {
+        "entropy": [6.5, 8.5],
+        "ascii_ratio": [0.0, 0.4],
+        "compression_ratio": [0.75, 0.95],
+        "cv": [0.0, 0.5],
+        "periodicity": [0.3, 0.7],
+        "ttl_var": [2.0, 8.0],
+        "burst_rate": [5.0, 20.0],
+        "capacity_rate": [150.0, 600.0]
+    }
+}

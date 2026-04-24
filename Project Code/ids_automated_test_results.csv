@@ -1,0 +1,13 @@
+Timestamp,TestCase,Result,Alerts,Sent,Received,Lost,Note
+2026-04-10 14:34:09,baseline,PASS,0,0,0,0,Baseline training completed without false positives.
+2026-04-10 14:34:19,normal,PASS,0,0,0,0,Normal traffic remained benign as expected.
+2026-04-10 14:34:27,covert,FAIL,0,0,0,0,Covert channel evaded detection.
+2026-04-10 14:34:33,burst,FAIL,0,0,0,0,High-volume burst undetected.
+2026-04-10 14:34:48,slow_covert,FAIL,0,0,0,0,Slow covert channel bypassed the temporal filters.
+2026-04-10 14:34:54,packet_loss,FAIL,0,0,0,0,System failed to account for unmatched packets.
+2026-04-10 14:38:43,baseline,PASS,0,0,0,0,Baseline training completed without false positives.
+2026-04-10 14:38:54,normal,PASS,0,0,0,0,Normal traffic remained benign as expected.
+2026-04-10 14:39:02,covert,FAIL,0,0,0,0,Covert channel evaded detection.
+2026-04-10 14:39:08,burst,FAIL,0,0,0,0,High-volume burst undetected.
+2026-04-10 14:39:23,slow_covert,FAIL,0,0,0,0,Slow covert channel bypassed the temporal filters.
+2026-04-10 14:39:29,packet_loss,FAIL,0,0,0,0,System failed to account for unmatched packets.

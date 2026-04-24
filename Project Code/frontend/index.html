@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StarC2 SOC Dashboard</title>
+    <!-- Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@500;700&display=swap"
+        rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@1.4.0"></script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <h2><i class="fa-solid fa-shield-halved"></i> STAR - C2</h2>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">
+                    <h3>MONITORING</h3>
+                    <ul>
+                        <li class="nav-item active" data-view="view-live">
+                            <i class="fa-solid fa-radar"></i> Live Detection
+                        </li>
+                        <li class="nav-item" data-view="view-multitech">
+                            <i class="fa-solid fa-chart-line"></i> Multi-Technique
+                        </li>
+                        <li class="nav-item" data-view="view-traffic">
+                            <i class="fa-solid fa-network-wired"></i> Traffic & Flows
+                        </li>
+                    </ul>
+                </div>
+                <div class="nav-section">
+                    <h3>FORENSICS</h3>
+                    <ul>
+                        <li class="nav-item" data-view="view-alerts">
+                            <i class="fa-solid fa-gavel"></i> Alerts & Decisions
+                        </li>
+                        <li class="nav-item" data-view="view-health">
+                            <i class="fa-solid fa-heart-pulse"></i> System Health
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="dot" id="systemDot"></span> System Online
+                </div>
+                <div class="footer-metadata">
+                    <div class="meta-item"><span class="label">INTERFACE:</span> <span id="meta-interface">N/A</span>
+                    </div>
+                    <div class="meta-item"><span class="label">LAST PACKET:</span> <span id="meta-last-packet">0s
+                            ago</span></div>
+                    <div class="meta-item"><span class="label">LATENCY:</span> <span id="meta-latency">0ms</span></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="content-wrapper">
+
+            <!-- VIEW 1: LIVE DASHBOARD -->
+            <section id="view-live" class="view-section active">
+                <header class="view-header">
+                    <div class="header-left">
+                        <h1>Live Detection</h1>
+                        <p>Real-time operational awareness and threat monitoring</p>
+                    </div>
+                    <div class="header-right">
+                        <select id="interface-select"
+                            style="background: #161b22; border: 1px solid #30363d; color: #c9d1d9; padding: 5px 10px; border-radius: 6px; margin-right: 10px;">
+                            <option value="">Loading interfaces...</option>
+                        </select>
+                        <button id="btnStartStop" class="btn btn-start"><i class="fa-solid fa-play"></i> Start
+                            Monitoring</button>
+                    </div>
+                </header>
+
+                <!-- ROW 1: SYSTEM OVERVIEW (KPI HUD) -->
+                <div class="kpi-grid">
+                    <!-- HUD 1: Total Packets -->
+                    <div class="kpi-card">
+                        <div class="icon-box"><i class="fa-solid fa-box-archive"></i></div>
+                        <div class="kpi-content">
+                            <span class="label">TOTAL PACKETS</span>
+                            <span class="value" id="kpi-total">0</span>
+                        </div>
+                    </div>
+
+                    <!-- HUD 2: Alerts -->
+                    <div class="kpi-card alert-card">
+                        <div class="icon-box alert"><i class="fa-solid fa-bell"></i></div>
+                        <div class="kpi-content">
+                            <span class="label">ALERTS</span>
+                            <span class="value" id="kpi-alerts-count">0</span>
+                        </div>
+                    </div>
+
+                    <!-- HUD 3: Current Risk -->
+                    <div class="kpi-card risk-card">
+                        <div class="icon-box warn"><i class="fa-solid fa-shield-virus"></i></div>
+                        <div class="kpi-content">
+                            <span class="label">RISK</span>
+                            <span class="value" id="kpi-risk">NORMAL</span>
+                        </div>
+                    </div>
+
+                    <!-- HUD 4: Status -->
+                    <div class="kpi-card status-card">
+                        <div class="icon-box"><i class="fa-solid fa-server"></i></div>
+                        <div class="kpi-content">
+                            <span class="label">STATUS</span>
+                            <span class="value" id="kpi-sniff-status">OFF</span>
+                        </div>
+                    </div>
+
+                    <!-- HUD 5: PPS -->
+                    <div class="kpi-card">
+                        <div class="icon-box"><i class="fa-solid fa-bolt"></i></div>
+                        <div class="kpi-content">
+                            <span class="label">PPS</span>
+                            <span class="value" id="kpi-pps">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ROW 2: Traffic Rate & Risk Analytics -->
+                <div class="live-charts-grid">
+                    <div class="chart-panel span-8">
+                        <h3><i class="fa-solid fa-water"></i> Traffic Rate Timeline</h3>
+                        <div class="chart-container-live">
+                            <canvas id="chart-rate"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-panel span-4">
+                        <div class="risk-confidence-flex" style="display: flex; flex-direction: column; gap: 20px;">
+                            <div class="risk-meter-section">
+                                <h3><i class="fa-solid fa-gauge-high"></i> Risk Meter</h3>
+                                <div class="risk-meter"
+                                    style="height: 25px; background: #30363d; border-radius: 4px; overflow: hidden; margin-top: 10px;">
+                                    <div id="risk-bar"
+                                        style="width: 0%; height: 100%; background: #00cc66; transition: width 0.3s;">
+                                    </div>
+                                </div>
+                                <div class="risk-labels"
+                                    style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-top: 5px;">
+                                    <span>0%</span><span id="risk-percent-text">0%</span><span>100%</span>
+                                </div>
+
+                                <div class="risk-meta"
+                                    style="font-size: 0.85rem; color: #8b949e; margin-top: 15px; display: flex; flex-direction: column; gap: 5px; background: #0d1117; padding: 10px; border: 1px solid #30363d; border-radius: 6px;">
+                                    <div>Current Risk: <span id="risk-curr-text"
+                                            style="color: #c9d1d9; font-family: var(--font-mono);">0.00</span></div>
+                                    <div>Previous Risk: <span id="risk-prev-text"
+                                            style="color: #c9d1d9; font-family: var(--font-mono);">0.00</span></div>
+                                    <div>Risk Trend: <span id="risk-trend-text"
+                                            style="color: #c9d1d9; font-family: var(--font-mono);">Stable <i
+                                                class="fa-solid fa-minus"></i></span></div>
+                                    <div>Signals Triggered: <span id="risk-signals-text"
+                                            style="color: #c9d1d9; font-family: var(--font-mono);">0</span></div>
+                                    <div style="margin-top: 5px; display: flex; align-items: center; gap: 8px;">
+                                        Decision: <span id="risk-decision-text" class="status-indicator normal"
+                                            style="font-size: 0.75rem;">NORMAL</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="confidence-section confidence-model-panel">
+
+                                <h3>
+                                    <i class="fa-solid fa-brain"></i>
+                                    Confidence Model
+                                </h3>
+
+                                <div class="confidence-container">
+
+                                    <!-- Main Score -->
+                                    <div class="confidence-main">
+
+                                        <div class="confidence-gauge">
+                                            <div id="confidence-bar-fill"></div>
+                                        </div>
+
+                                        <div class="confidence-stats">
+
+                                            <div class="stat">
+                                                <span class="label">Score</span>
+                                                <span class="value" id="conf-score">0.00</span>
+                                            </div>
+
+                                            <div class="stat">
+                                                <span class="label">Level</span>
+                                                <span class="value" id="conf-level">LOW</span>
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+                                    <!-- Confidence Factors -->
+                                    <div class="confidence-factors">
+
+                                        <h4>Confidence Factors</h4>
+
+                                        <div class="factor-list">
+
+                                            <div class="factor-item">
+                                                <span class="factor-name">Baseline Readiness</span>
+                                                <div class="factor-bar">
+                                                    <div id="factor-baseline"></div>
+                                                </div>
+                                                <span class="factor-val" id="factor-baseline-val">0.00</span>
+                                            </div>
+
+                                            <div class="factor-item">
+                                                <span class="factor-name">Consistency</span>
+                                                <div class="factor-bar">
+                                                    <div id="factor-consistency"></div>
+                                                </div>
+                                                <span class="factor-val" id="factor-consistency-val">0.00</span>
+                                            </div>
+
+                                            <div class="factor-item">
+                                                <span class="factor-name">Agreement</span>
+                                                <div class="factor-bar">
+                                                    <div id="factor-agreement"></div>
+                                                </div>
+                                                <span class="factor-val" id="factor-agreement-val">0.00</span>
+                                            </div>
+
+                                            <div class="factor-item">
+                                                <span class="factor-name">Data Volume</span>
+                                                <div class="factor-bar">
+                                                    <div id="factor-volume"></div>
+                                                </div>
+                                                <span class="factor-val" id="factor-volume-val">0.00</span>
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ROW 3: Topology & Causality -->
+                <div class="live-charts-grid" style="margin-top: 20px;">
+                    <div class="chart-panel span-6">
+                        <h3><i class="fa-solid fa-circle-nodes"></i> Host Communication Graph</h3>
+                        <div id="host-graph-container" style="height: 250px; background: #0b0e14; border-radius: 4px;">
+                        </div>
+                    </div>
+                    <div class="chart-panel span-6">
+                        <h3><i class="fa-solid fa-diagram-project"></i> Causality Analysis</h3>
+                        <div id="causality-graph-container"
+                            style="height: 250px; background: #0b0e14; border-radius: 4px;"></div>
+                    </div>
+                </div>
+
+                <!-- ROW 3: OPERATIONAL AWARENESS (TABLES) -->
+                <div class="bottom-grid">
+                    <!-- HUBLINK 6: Active Flows Table -->
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-diagram-project"></i> Active Flows</h3>
+                        <div class="table-scroller" style="max-height: 250px; overflow-y: auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Flow</th>
+                                        <th>Risk</th>
+                                        <th>Pkts</th>
+                                        <th>Dur</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="live-flows-body">
+                                    <!-- Populated by main.js -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- HUBLINK 7: Recent Alerts Table -->
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-bell-on"></i> Recent Alerts</h3>
+                        <div class="table-scroller" style="max-height: 250px; overflow-y: auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Flow</th>
+                                        <th>Risk</th>
+                                        <th>Reason</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="live-recent-alerts">
+                                    <!-- Populated by main.js -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: MULTI-TECHNIQUE ANALYSIS -->
+            <section id="view-multitech" class="view-section">
+                <header class="view-header">
+                    <h1>Multi-Technique Analysis</h1>
+                    <p>Independent behavioral detection signals and analytical indicators</p>
+                </header>
+
+                <div class="multi-tech-grid">
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-braille"></i> Entropy Analysis
+                            <span class="status-indicator normal" id="status-entropy">NORMAL</span>
+                        </h3>
+                        <div
+                            style="font-size: 0.85rem; color: #8b949e; margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px;">
+                            <div>Current Entropy: <span id="entropy-current-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00</span></div>
+                            <div>Baseline Entropy: <span id="entropy-baseline-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00</span></div>
+                            <div>Deviation Score: <span id="entropy-dev-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00</span></div>
+                            <div>Payload Size: <span id="entropy-size-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0 bytes</span></div>
+                            <div>Repetition Count: <span id="entropy-rep-count"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0</span></div>
+                        </div>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-entropy"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="entropy-percent">7.21 bits</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-code"></i> ASCII Ratio
+                            <span class="status-indicator normal" id="status-ascii">NORMAL</span>
+                        </h3>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-ascii"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="ascii-percent">80%</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-compress"></i> Compression Ratio
+                            <span class="status-indicator normal" id="status-compression">NORMAL</span>
+                        </h3>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-compression"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="compression-percent">0%</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-clock"></i> Timing Analysis
+                            <span class="status-indicator normal" id="status-periodicity">NORMAL</span>
+                        </h3>
+                        <div
+                            style="font-size: 0.85rem; color: #8b949e; margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px;">
+                            <div>Average Interval: <span id="timing-avg-interval-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00 sec</span></div>
+                            <div>Current Interval: <span id="timing-cur-interval-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00 sec</span></div>
+                            <div>Variation (CV): <span id="timing-cv-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00</span></div>
+                            <div>Periodicity Score: <span id="timing-periodicity-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00</span></div>
+                            <div>Pattern: <span id="timing-pattern-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">NORMAL</span></div>
+                        </div>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-periodicity"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="timing-percent">0.00 score</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-layer-group"></i> TTL Variance
+                            <span class="status-indicator normal" id="status-ttl">NORMAL</span>
+                        </h3>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-ttl"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="ttl-percent">0 count</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-fire"></i> Burst Rate
+                            <span class="status-indicator normal" id="status-burst">NORMAL</span>
+                        </h3>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-burst"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="burst-percent">0 pkts/int</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-hourglass-half"></i> Flow Duration
+                            <span class="status-indicator normal" id="status-flow">NORMAL</span>
+                        </h3>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-flow"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="flow-duration-val">0.00 sec</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <h3><i class="fa-solid fa-tachometer-alt"></i> Covert Capacity Analysis
+                            <span class="status-indicator normal" id="status-capacity">NORMAL</span>
+                        </h3>
+                        <div
+                            style="font-size: 0.85rem; color: #8b949e; margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px;">
+                            <div>Current Capacity: <span id="capacity-cur-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00 bits/sec</span></div>
+                            <div>Baseline Capacity: <span id="capacity-base-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00 bits/sec</span></div>
+                            <div>Total Data: <span id="capacity-total-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0 bytes</span></div>
+                            <div>Flow Duration: <span id="capacity-dur-text"
+                                    style="color: #c9d1d9; font-family: var(--font-mono);">0.00 sec</span></div>
+                        </div>
+                        <div class="chart-container-tech">
+                            <canvas id="chart-capacity"></canvas>
+                        </div>
+                        <div class="metric-footer">
+                            <span id="capacity-val">0.00 bps</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-panel" style="margin-top: 20px;">
+                    <h3><i class="fa-solid fa-shield-halved"></i> Protocol Semantic Validation
+                        <span class="status-indicator normal" id="status-semantic">VALID</span>
+                    </h3>
+                    <div style="font-size: 0.85rem; color: #8b949e; margin-bottom: 10px; display: flex; gap: 20px;">
+                        <div>Trigger Packet: <span id="sem-trigger-text"
+                                style="color: #c9d1d9; font-family: var(--font-mono);">Found</span></div>
+                        <div>Temporal Check: <span id="sem-temporal-text"
+                                style="color: #c9d1d9; font-family: var(--font-mono);">Passed</span></div>
+                        <div>Integrity Check: <span id="sem-integrity-text"
+                                style="color: #c9d1d9; font-family: var(--font-mono);">Passed</span></div>
+                        <div>Protocol Rule: <span id="sem-protocol-text"
+                                style="color: #c9d1d9; font-family: var(--font-mono);">Valid</span></div>
+                    </div>
+                    <div class="table-scroller" style="max-height: 200px; overflow-y: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Packet ID</th>
+                                    <th>Violation Type</th>
+                                    <th>Timestamp</th>
+                                    <th>Decision</th>
+                                </tr>
+                            </thead>
+                            <tbody id="semantic-body">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 4: ALERTS & DECISIONS -->
+            <section id="view-alerts" class="view-section">
+                <header class="view-header">
+                    <h1>Alerts & Decisions</h1>
+                    <p>Transparent reasoning and explainable behavioral classification</p>
+                </header>
+
+                <div class="live-charts-grid">
+                    <!-- Recent Alerts Table -->
+                    <div class="chart-panel span-12">
+                        <h3><i class="fa-solid fa-bell"></i> Recent Alerts</h3>
+                        <div class="table-scroller" style="max-height: 250px; overflow-y: auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Timestamp</th>
+                                        <th>Source</th>
+                                        <th>Destination</th>
+                                        <th>Severity</th>
+                                        <th>Anomalies</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="alerts-table-body">
+                                    <!-- Populated by socket events -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="live-charts-grid" style="margin-top: 20px;">
+                    <!-- Decision Trace -->
+                    <div class="chart-panel span-6">
+                        <h3><i class="fa-solid fa-magnifying-glass-chart"></i> Decision Trace</h3>
+                        <div id="decision-trace-content"
+                            style="background: #0d1117; border: 1px solid #30363d; padding: 15px; border-radius: 4px; color: #c9d1d9; font-family: var(--font-mono); font-size: 0.9rem;">
+                            <div
+                                style="display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #30363d; padding-bottom: 10px;">
+                                <strong>Verdict:</strong> <span id="trace-verdict" style="color: #00cc66;">NORMAL</span>
+                            </div>
+                            <div style="margin-bottom: 8px;">Risk Score: <span id="trace-risk">0.00</span></div>
+                            <div style="margin-bottom: 8px;">Confidence: <span id="trace-confidence">0.00</span></div>
+                            <div style="margin-top: 15px;">
+                                <strong>Triggered Indicators:</strong>
+                                <ul id="trace-reasons"
+                                    style="margin-top: 10px; padding-left: 20px; list-style-type: square; color: #8b949e;">
+                                    <li>Monitoring passive baseline...</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Indicator Table -->
+                    <div class="chart-panel span-6">
+                        <h3><i class="fa-solid fa-sliders"></i> Indicator Thresholds</h3>
+                        <table class="data-table" id="indicatorTable">
+                            <thead>
+                                <tr>
+                                    <th>Indicator</th>
+                                    <th>Value</th>
+                                    <th>Threshold</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="indicator-body">
+                                <!-- Populated from config and metrics -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: TRAFFIC & FLOWS -->
+            <section id="view-traffic" class="view-section">
+                <header class="view-header">
+                    <h1>Traffic & Flows</h1>
+                    <p>Packet-level forensic evidence and protocol consistency analysis</p>
+                </header>
+
+                <!-- Forensic Evidence Table -->
+                <div class="chart-panel">
+                    <h3><i class="fa-solid fa-list-check"></i> Forensic Packet Log</h3>
+                    <div class="traffic-scroll">
+                        <table class="data-table" id="traffic-table">
+                            <thead>
+                                <tr>
+                                    <th>No.</th>
+                                    <th>Time</th>
+                                    <th>Source</th>
+                                    <th>Destination</th>
+                                    <th>Protocol</th>
+                                    <th>Length</th>
+                                    <th>Info</th>
+                                    <th>Status</th>
+                                    <th>RTT</th>
+                                </tr>
+                            </thead>
+                            <tbody id="traffic-body">
+                                <!-- Rows will be injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Replay Timeline -->
+                <div class="chart-panel replay-panel" style="margin-top: 20px;">
+                    <h3><i class="fa-solid fa-clock-rotate-left"></i> Detection Timeline Replay</h3>
+                    <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 10px;">
+                        <button id="btnReplay" class="btn btn-start">
+                            <i class="fa-solid fa-play"></i> Replay Last 60 Seconds
+                        </button>
+                        <span style="color: var(--text-muted); font-size: 0.85rem;">Sequential reconstruction of
+                            behavioral events</span>
+                    </div>
+                    <div id="replay-log"
+                        style="background: #0d1117; border: 1px solid #30363d; padding: 10px; height: 150px; overflow-y: auto; font-family: var(--font-mono); font-size: 0.85rem; color: #c9d1d9;">
+                        No events recorded.
+                    </div>
+                </div>
+            </section>
+
+
+
+            <!-- VIEW 5: SYSTEM HEALTH -->
+            <section id="view-health" class="view-section">
+                <header class="view-header">
+                    <h1>System Health</h1>
+                    <p>Operational integrity, reliability metrics, and response automation</p>
+                </header>
+
+                <div class="live-charts-grid">
+                    <!-- Stability Index Section -->
+                    <div class="chart-panel span-12 stability-panel">
+                        <div class="panel-header-flex"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <h3><i class="fa-solid fa-shield-heart"></i> System Stability Index</h3>
+                            <div id="stability-status-pill" class="status-pill stable">STABLE</div>
+                        </div>
+                        <div class="stability-layout"
+                            style="display: flex; gap: 40px; align-items: center; justify-content: center; padding: 20px;">
+                            <div class="radial-gauge-container"
+                                style="position: relative; width: 150px; height: 150px;">
+                                <svg viewBox="0 0 100 100" class="radial-gauge" style="width: 100%; height: 100%;">
+                                    <circle class="gauge-bg" cx="50" cy="50" r="45"
+                                        style="fill: none; stroke: #30363d; stroke-width: 10;"></circle>
+                                    <circle id="stability-gauge-fill" class="gauge-fill" cx="50" cy="50" r="45"
+                                        style="fill: none; stroke: #00cc66; stroke-width: 10; stroke-dasharray: 283; stroke-dashoffset: 283; transition: stroke-dashoffset 0.5s;">
+                                    </circle>
+                                </svg>
+                                <div class="gauge-text"
+                                    style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                                    <span id="stability-score-val" style="font-size: 2rem; display: block;">0.00</span>
+                                    <span class="label" style="font-size: 0.7rem; color: #8b949e;">INDEX</span>
+                                </div>
+                            </div>
+                            <div class="stability-factors-area" style="flex: 1;">
+                                <div class="factor-row" style="margin-bottom: 15px;">
+                                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                        <span class="factor-label">Detection Accuracy</span>
+                                        <span id="factor-accuracy-val">0%</span>
+                                    </div>
+                                    <div class="factor-bar-bg"
+                                        style="height: 6px; background: #30363d; border-radius: 3px;">
+                                        <div id="stab-accuracy" class="factor-bar-fill"
+                                            style="width: 0%; height: 100%; background: #00cc66; border-radius: 3px;">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="factor-row">
+                                    <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                        <span class="factor-label">Signal Noise Suppression</span>
+                                        <span id="factor-noise-val">0%</span>
+                                    </div>
+                                    <div class="factor-bar-bg"
+                                        style="height: 6px; background: #30363d; border-radius: 3px;">
+                                        <div id="stab-noise" class="factor-bar-fill"
+                                            style="width: 0%; height: 100%; background: #3399ff; border-radius: 3px;">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="live-charts-grid" style="margin-top: 20px;">
+                    <!-- Automated Response Simulation -->
+                    <div class="chart-panel span-6 response-simulation-panel">
+                        <div class="panel-header-flex">
+                            <h3><i class="fa-solid fa-robot"></i> Response Simulation</h3>
+                            <div class="simulation-badge"
+                                style="background: rgba(51, 153, 255, 0.1); color: #3399ff; border: 1px solid #30363d; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">
+                                SIMULATION MODE</div>
+                        </div>
+                        <div class="simulation-layout" style="margin-top: 15px;">
+                            <div class="sim-header"
+                                style="display: flex; justify-content: space-between; margin-bottom: 15px;">
+                                <div class="sim-action">
+                                    <span class="label" style="color: #8b949e; font-size: 0.85rem;">Recommended: </span>
+                                    <span id="sim-recommended-action" class="action-value"
+                                        style="font-weight: bold; color: #3399ff;">MONITOR</span>
+                                </div>
+                                <div class="sim-status">
+                                    <span id="sim-status-value" class="status-value"
+                                        style="font-size: 0.85rem;">IDLE</span>
+                                </div>
+                            </div>
+                            <div class="sim-timeline-area"
+                                style="background: #0d1117; border: 1px solid #30363d; padding: 10px; border-radius: 4px; height: 120px; overflow-y: auto;">
+                                <div id="sim-timeline-list" class="sim-timeline-list">
+                                    <div class="timeline-empty"
+                                        style="color: #555; text-align: center; margin-top: 40px;">Awaiting
+                                        recommendation...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- System Metrics Grid -->
+                    <div class="chart-panel span-6">
+                        <h3><i class="fa-solid fa-server"></i> System Metrics</h3>
+                        <table class="data-table">
+                            <tbody>
+                                <tr>
+                                    <td>CPU Usage</td>
+                                    <td id="health-cpu" style="text-align: right;">0%</td>
+                                </tr>
+                                <tr>
+                                    <td>Memory Usage</td>
+                                    <td id="health-memory" style="text-align: right;">0 MB</td>
+                                </tr>
+                                <tr>
+                                    <td>Packet Loss</td>
+                                    <td id="stat-lost-health" style="text-align: right; color: #ff3366;">0</td>
+                                </tr>
+                                <tr>
+                                    <td>Average RTT</td>
+                                    <td id="stat-rtt-health" style="text-align: right; color: #00cc66;">0 ms</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+
+        </main>
+    </div>
+
+    <!-- Forensic Flow Modal -->
+    <div id="flow-modal" class="modal"
+        style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; background-color:rgba(0,0,0,0.8);">
+        <div class="modal-content"
+            style="background-color:#14171d; margin:5% auto; padding:20px; border:1px solid #3366ff; width:50%; border-radius:8px; max-height: 85vh; overflow-y: auto;">
+            <span class="close-modal" id="close-flow-modal"
+                style="color:#aaa; float:right; font-size:28px; font-weight:bold; cursor:pointer;">&times;</span>
+            <h2 id="modal-flow-title" style="color:#ffffff; margin-bottom:15px; font-family:'Roboto Mono', monospace;">
+                Flow Forensics
+            </h2>
+
+            <div id="modal-flow-details"
+                style="font-family:'Roboto Mono', monospace; color: #c9d1d9; font-size: 0.9em; line-height: 1.6;">
+                <!-- Dynamically populated by modal.js -->
+            </div>
+
+            <div class="chart-wrapper" style="height:250px; width:100%; margin-top: 20px;">
+                <canvas id="chart-flow-risk"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- WebSockets -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+
+    <!-- ES6 Module Entry Point -->
+    <script type="module" src="js/main.js"></script>
+</body>
+
+</html>
